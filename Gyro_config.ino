@@ -97,9 +97,9 @@ bool readCorrected(uint8_t address, float *out, float *bias) {
         out[0] = raw[0] / 16384.0f;          //ax
         out[1] = raw[1] / 16384.0f;          //ay
         out[2] = raw[2] / 16384.0f;          //az
-        out[3] = raw[3] / 131.0f - bias[0];  //gx
-        out[4] = raw[4] / 131.0f - bias[1];  //gy
-        out[5] = raw[5] / 131.0f - bias[2];  //gz
+        out[3] = (raw[3] / 131.0f - bias[0])*(PI/180);  //gx
+        out[4] = (raw[4] / 131.0f - bias[1])*(PI/180);  //gy
+        out[5] = (raw[5] / 131.0f - bias[2])*(PI/180);  //gz
         return true;
     }
     return false;
@@ -118,14 +118,14 @@ bool avgSample(uint8_t address, float *bias, float *avg, uint16_t n) {
         }
         attempts++;
         if (attempts > n * 2) break;  //Dead I2c Failsafe.
-        delay(10);                    // Sampling cannot be faster than ODR.
+        delay(10);                    // Sampling cannot be faster than ODR = 100Hz.
     }
 
     return (i == n);
 }
 
 
-void calcAngles(uint8_t address, float *angle, float *bias, uint32_t *times, int *fails) {
+void calcAnglesGyro(uint8_t address, float *angle, float *bias, uint32_t *times, int *fails, int *failFlag) {
     float out[6];
     times[1] = micros();
     times[2] = (times[1] - times[0]);
@@ -135,9 +135,14 @@ void calcAngles(uint8_t address, float *angle, float *bias, uint32_t *times, int
             for (int j = 3; j < 6; j++) {
                 angle[j - 3] = angle[j - 3] + out[j] * delta;
             }
+            *failFlag = 0;
         }
         times[0] = times[1];
+
     } else {
+        if (delta > 0.1f) *failFlag = 1;
         (*fails)++;
     }
+}
+void calcAnglesAccel() {
 }
