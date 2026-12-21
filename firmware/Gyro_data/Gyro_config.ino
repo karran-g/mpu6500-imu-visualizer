@@ -125,24 +125,4 @@ bool avgSample(uint8_t address, float *bias, float *avg, uint16_t n) {
 }
 
 
-void calcAnglesGyro(uint8_t address, float *angle, float *bias, uint32_t *times, int *fails, int *failFlag) {
-    float out[6];
-    times[1] = micros();
-    times[2] = (times[1] - times[0]);
-    float delta = times[2] / 1000000.0f;
-    if (readCorrected(address, out, bias)) {
-        if (delta < 0.1f) {
-            for (int j = 3; j < 6; j++) {
-                angle[j - 3] = angle[j - 3] + out[j] * delta;
-            }
-            *failFlag = 0;
-        }
-        times[0] = times[1];
 
-    } else {
-        if (delta > 0.1f) *failFlag = 1;
-        (*fails)++;
-    }
-}
-void calcAnglesAccel() {
-}

@@ -1,4 +1,3 @@
-# SETUP - runs once
 
 # Imports:
 import sys
@@ -38,12 +37,26 @@ window = glfw.create_window(1280, 800, "MPU-6500 Orientation", None, None)
 if not window:
     glfw.terminate()
     sys.exit("Window creation failed")
+mode = 3            # 1 gyro only, 2 accel only, 3 fused
+yaw_offset = 0.0
 
 #window close on esc
 def on_key(win, key, scancode, action, mods):
+    global mode, yaw_offset      
+    print("key", key, "action", action, "mode", mode, "offset", yaw_offset)                             # new
     if key == glfw.KEY_ESCAPE and action == glfw.PRESS:
         glfw.set_window_should_close(win,glfw.TRUE)
-glfw.set_key_callback(window,on_key)
+    if key == glfw.KEY_1 and action == glfw.PRESS:            # new
+        mode = 1
+    if key == glfw.KEY_2 and action == glfw.PRESS:            # new
+        mode = 2
+    if key == glfw.KEY_3 and action == glfw.PRESS:            # new
+        mode = 3
+    if key == glfw.KEY_R and action == glfw.PRESS:            # new: current yaw becomes zero
+        yaw_offset = latest[2]
+    if key == glfw.KEY_4 and action == glfw.PRESS:
+        mode = 4                   # compare: fused box + both ghosts
+glfw.set_key_callback(window, on_key)
 
 #window resize
 def on_resize(win, width, height):
@@ -223,7 +236,7 @@ def draw_walls():
     # grid lines: faint white (alpha works because GL_BLEND is on)
     glLineWidth(1)
     glColor4f(1.0, 1.0, 1.0, 0.12)
-    gaps = int(round(2 * L / GRID_STEP))     # 5.0 / 0.5 = 10 gaps → 11 lines per direction
+    gaps = int(round(2 * L / GRID_STEP))     # 5.0 / 0.5 = 10 gaps → 11 lines per direction  # noqa: RUF046
     glBegin(GL_LINES)
     for i in range(gaps + 1):
         t = -L + i * GRID_STEP               # -2.5, -2.0, ... , 2.5
@@ -343,6 +356,17 @@ def draw_box_rotated(roll, pitch, yaw, faces, edge):
     draw_triad()    
     glPopMatrix()
 
+#ghost for overlaps
+GYRO_GHOST  = (0.30, 0.75, 1.00)   # gyro-only outline: cyan-blue
+ACCEL_GHOST = (1.00, 0.60, 0.20)   # accel-only outline: orange
+
+def draw_ghost(roll, pitch, yaw, color):
+    glPushMatrix()
+    glRotatef(yaw, 0, 0, 1)
+    glRotatef(pitch, 0, 1, 0)
+    glRotatef(roll, 1, 0, 0)
+    draw_box_edges(color)          # outline only, no faces
+    glPopMatrix()
 #function to make and rotate the box shadow
 SHADOW_FACES = ((0.10, 0.10, 0.12),) * 6    # one dark colour for all 6 faces
 def draw_shadow(roll, pitch, yaw):
@@ -394,7 +418,7 @@ def state_machine(flag):
 
 
 # Serial setup
-latest = (0.0, 0.0, 0.0, 0)
+latest = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0)
 last_time = time.monotonic()
 lock = threading.Lock()
 def serial_loop():
@@ -427,9 +451,13 @@ threading.Thread(target=serial_loop, daemon=True).start()
 while not glfw.window_should_close(window):
     #serial read
     with lock:
-        roll, pitch, yaw, flag = latest 
+        roll, pitch, yaw, roll_gyro, pitch_gyro, roll_acc, pitch_acc, flag = latest
         faces , edge = state_machine(flag)
-
+    yaw = yaw - yaw_offset                                     # new
+    if mode == 1:                                              # new: gyro only
+        roll, pitch = roll_gyro, pitch_gyro
+    if mode == 2:                                              # new: accel only, no yaw
+        roll, pitch, yaw = roll_acc, pitch_acc, 0.0
     
     # clear the colour buffer
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
@@ -444,9 +472,11 @@ while not glfw.window_should_close(window):
     draw_axes()
     draw_arrowheads()
     
-
     #box
     draw_box_rotated(roll, pitch, yaw, faces, edge)
+    if mode == 4:
+        draw_ghost(roll_gyro, pitch_gyro, yaw, GYRO_GHOST)
+        draw_ghost(roll_acc,  pitch_acc,  yaw, ACCEL_GHOST)
 
     # swap buffers  (shows the frame you just drew)
     glfw.swap_buffers(window)

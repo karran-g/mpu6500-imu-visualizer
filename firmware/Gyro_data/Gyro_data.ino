@@ -40,7 +40,9 @@ enum BiasResult : int8_t { BIAS_OK,            //Everything is good
 constexpr uint8_t NUM_CONFIGS = sizeof(configRegisters) / sizeof(configRegisters[0]);  //size of configReg list to be used later on in config functions
 constexpr uint8_t numAxisStats = sizeof(before) / sizeof(before[0]);                   //size of the axisStats lists, both have same size so any can be used for len calc.
 
-float gyroAngles[3] = { 0.0, 0.0, 0.0 };
+float gyroEst[2] = { 0, 0 };
+float accEst[2] = { 0, 0 };
+
 float estAngles[3] = { 0.0, 0.0, 0.0 };
 
 uint32_t times[3] = { 0 /*prevTime*/, 0 /*currentTime*/, 0 /*dt*/ };
@@ -141,11 +143,11 @@ void setup() {
     } else if (flagBias == BIAS_OK) {
         printGyro("Bias", gyroBias);
         uint8_t attemptsInit = 0;
-        bool filterInitCheck = complementaryInit(add, estAngles, gyroBias);
+        bool filterInitCheck = complementaryInit(add, estAngles, gyroEst, gyroBias);
         while (attemptsInit <= 10) {
             if (!filterInitCheck && attemptsInit < 10) {
                 Serial.printf("Filter Init not yet done trying again\n");
-                filterInitCheck = complementaryInit(add, estAngles, gyroBias);
+                filterInitCheck = complementaryInit(add, estAngles, gyroEst, gyroBias);
                 attemptsInit++;
             } else if (!filterInitCheck && attemptsInit >= 10) {
                 Serial.printf("Init not done estimated accel angles cannot be computed, i2c unstable.\n");
@@ -171,11 +173,11 @@ void setup() {
     //--------------------------------------------------------------------------------------------------------------------------------------
     //Gyro Init block
     uint8_t attemptsInit = 0;
-    bool filterInitCheck = complementaryInit(add, estAngles, gyroBias);
+    bool filterInitCheck = complementaryInit(add, estAngles, gyroEst, gyroBias);
     while (attemptsInit <= 10) {
         if (!filterInitCheck && attemptsInit < 10) {
             Serial.printf("Filter Init not yet done trying again\n");
-            filterInitCheck = complementaryInit(add, estAngles, gyroBias);
+            filterInitCheck = complementaryInit(add, estAngles, gyroEst, gyroBias);
             attemptsInit++;
         } else if (!filterInitCheck && attemptsInit >= 10) {
             Serial.printf("Init not done estimated accel angles cannot be computed, i2c unstable.\n");
@@ -189,14 +191,23 @@ void setup() {
     times[0] = micros();
 }
 
-float roll, pitch, yaw;
+float roll, pitch, yaw, rollGyroOnly, pitchGyroOnly, rollAccelOnly, pitchAccelOnly;
+float rad2deg = (180 / PI);
 int failFlag;
 void loop() {
-    complementaryFilter(add, estAngles, gyroBias, times, &failedAttempts, &failFlag, ACC_WEIGHT);
+    complementaryFilter(add, estAngles, gyroEst, accEst, gyroBias, times, &failedAttempts, &failFlag, ACC_WEIGHT);
     delay(10);
-    roll = estAngles[0] * (180 / PI);
-    pitch = estAngles[1] * (180 / PI);
-    yaw = estAngles[2] * (180 / PI);
-    Serial.printf("%.2f,%.2f,%.2f,%d\n", roll, pitch, yaw, failFlag);
+    roll = estAngles[0] * rad2deg;
+    pitch = estAngles[1] * rad2deg;
+    yaw = estAngles[2] * rad2deg;
+
+    rollGyroOnly = gyroEst[0] * rad2deg;
+    pitchGyroOnly = gyroEst[1] * rad2deg;
+
+    rollAccelOnly = accEst[0] * rad2deg; 
+    pitchAccelOnly = accEst[1] * rad2deg; 
+
+
+    Serial.printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d\n", roll, pitch, yaw, rollGyroOnly, pitchGyroOnly, rollAccelOnly, pitchAccelOnly, failFlag);
     //Serial.printf("fails: %d\n", failedAttempts);
 }
