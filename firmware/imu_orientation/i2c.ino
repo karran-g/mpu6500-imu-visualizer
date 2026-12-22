@@ -1,23 +1,41 @@
-//Function to write data to a register. 
-byte writeRegByte(uint8_t address, uint8_t reg, uint8_t val) {
+//
+// i2c.ino - register-level I2C access to the MPU-6500 using the Wire.h library only.
+// All reads go through readRegBurst(); on the ESP32 core, its byte count is the only flag 
+//(basically a len mismatch) that can be used to see if a read fails (see the comment inside it).
+// i2cScan() and i2cHealthCheck() are wiring diagnostics, not used in normal runs.
+//
+
+
+// Function to write a byte to a chosen register, returns the endTransmission status for the write
+uint8_t writeRegByte(uint8_t address, uint8_t reg, uint8_t val) {
     Wire.beginTransmission(address);
     Wire.write(reg);
     Wire.write(val);
-    return Wire.endTransmission(); // 0 - success; 1 - data too long; 2 - received NACK on address; 3 - received NACK on data; 4 - other error; 5 - timeout.
+    //Transmission statuses :
+    // 0 - success; 
+    // 1 - data too long
+    // 2 - received NACK on address 
+    // 3 - received NACK on data
+    // 4 - other error
+    // 5 - timeout.
+    return Wire.endTransmission(); 
+
 }
 
 //Function to read a register (Single byte read).
 bool readReg(uint8_t address, uint8_t reg, uint8_t *out) {
     return readRegBurst(address,reg,out,1); // better since I only need to change readRegBurst in AVR devices and error cases.
 }
+
 //Function to read a burst of n = len  bytes from a register and store the data into a buffer list.
 bool readRegBurst(uint8_t address, uint8_t reg, uint8_t *buffer, uint8_t len) {
-    /*
-    esp32 core : endTransmission(false) only queues the register byte and always retruns 0.
-    The address r+w happen both in requestFrom(). so it's byte count is the only thing you can check.
-    In simple terms : a check on endTransmission(false) would always return 0 on esp32 so it tells nothign.
-    No way to find a difference between NACK and short reads (In AVR boards like arduino it is possible to do so, I think.)
-    */
+    //
+    //esp32 core : endTransmission(false) only queues the register byte and always retruns 0.
+    //The register-pointer write and the data read both run inside requestFrom(), joined by a repeated start.
+    //So it's byte count is the only thing you can check.
+    //In simple terms : a check on endTransmission(false) would always return 0 on esp32 so it tells nothing.
+    //No way to find a difference between NACK and short reads (In AVR boards like arduino uno it is possible to do so.)
+    //
     Wire.beginTransmission(address);
     Wire.write(reg);
     Wire.endTransmission(false);
@@ -29,10 +47,13 @@ bool readRegBurst(uint8_t address, uint8_t reg, uint8_t *buffer, uint8_t len) {
     }
     return true;
 }
-// i2c debugging functions for wire and address not found problems(written by Claude)
+
+// Written by Claude to help me debug certain i2c connectivity issues
+// i2c debugging functions for wire and address not found problems.
 // Scan the bus and print every address that ACKs. Returns the number found.
 uint8_t i2cScan() {
     uint8_t found = 0;
+    // 0x00–0x07 and 0x78–0x7F are reserved I2C addresses
     for (uint8_t a = 0x08; a <= 0x77; a++) {
         Wire.beginTransmission(a);
         if (Wire.endTransmission() == 0) {   // with STOP: really transmits, returns ACK status
