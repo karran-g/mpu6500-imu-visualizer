@@ -4,7 +4,9 @@
 
 ![The 3D box following the board](docs/demo.gif)
 
-[Watch the full demo video](docs/demo.mp4): all view modes, a sensor wire being pulled and a USB unplug.
+
+https://github.com/user-attachments/assets/74eca651-37f5-4537-8f9b-b9ebadbedef0
+
 
 ## Features
 
