@@ -29,7 +29,7 @@ bool collectStats(uint8_t address, AxisStats *sample, uint16_t n) {
     return (i == n);  // Checks if (the number of samples collected = the number of samples needed), within 2n attemtps.
 }
 // Function to fill a raw list from the Burst read buffer.
-// Burst layout : 0-5 -> Accel; 6-7 -> Temp(skipped); 8-14 -> Gyro
+// Burst layout : 0-5 -> Accel; 6-7 -> Temp(skipped); 8-13 -> Gyro
 bool readMotion(uint8_t address, int16_t *raw) {
     uint8_t buffer[14];
     if (!readRegBurst(address, 0x3B, buffer, sizeof(buffer))) return false;  // ACCEL_XOUT_H, start of the 14-byte burst

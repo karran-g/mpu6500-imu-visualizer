@@ -188,8 +188,21 @@ void setup() {
         while (true) delay(1000);
     } else if (flagBias == BIAS_OK) {
         printGyro("Bias", gyroBias);
+    }
 
-        // --- Filter init: start angles from the accel, up to 10 retries ---
+    //--------------------------------------------------------------------------------------------------------------------------------------
+    //---Avg sample run after removing Bias, gyro avg at rest should be ~0---
+    float avg[6] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
+    bool biasSample = avgSample(add, gyroBias, avg, 100);  //compute avg without bias over 100 runs
+    if (!biasSample) {
+        Serial.printf("Sample run incomplete : attempts exceeded 2*n!!\n");
+        while (true) delay(1000);
+    }
+    for (int i = IDX_GX; i <= IDX_GZ; i++) avg[i] *= RAD2DEG;  // rad/s -> °/s
+    printGyro("Corrected", avg + IDX_GX);                      //avg +IDX_GX is pointer to avg[3](pointer decay)
+
+    //--------------------------------------------------------------------------------------------------------------------------------------
+    // --- Filter init: start angles from the accel, up to 10 retries ---
         uint8_t attemptsInit = 0;
         bool filterInitCheck = complementaryInit(add, estAngles, gyroEst, gyroBias);
         while (attemptsInit <= 10) {
@@ -205,19 +218,6 @@ void setup() {
                 break;
             }
         }
-    }
-
-    //--------------------------------------------------------------------------------------------------------------------------------------
-    //---Avg sample run after removing Bias, gyro avg at rest should be ~0---
-    float avg[6] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-    bool biasSample = avgSample(add, gyroBias, avg, 100);  //compute avg without bias over 100 runs
-    if (!biasSample) {
-        Serial.printf("Sample run incomplete : attempts exceeded 2*n!!\n");
-        while (true) delay(1000);
-    }
-    for (int i = IDX_GX; i <= IDX_GZ; i++) avg[i] *= RAD2DEG;  // rad/s -> °/s
-    printGyro("Corrected", avg + IDX_GX);                      //avg +IDX_GX is pointer to avg[3](pointer decay)
-
     //--------------------------------------------------------------------------------------------------------------------------------------
 
     times[TIME_PREV] = micros();
