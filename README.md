@@ -4,9 +4,12 @@
 
 ![The 3D box following the board](docs/demo.gif)
 
+<details>
+<summary><b>Full demo video (66 s)</b>: all view modes, sensor wire pulled, USB unplugged</summary>
 
-https://github.com/user-attachments/assets/74eca651-37f5-4537-8f9b-b9ebadbedef0
+[https://github.com/user-attachments/assets/YOUR-LINK](https://github.com/user-attachments/assets/74eca651-37f5-4537-8f9b-b9ebadbedef0)
 
+</details>
 
 ## Features
 
